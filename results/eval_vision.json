@@ -1,0 +1,4 @@
+{
+    "status": "skipped",
+    "reason": "Training the visual model (reach2d.yaml) requires significantly more compute and time than available on CPU."
+}

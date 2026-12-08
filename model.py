@@ -54,8 +54,31 @@ class VisionEncoder(nn.Module):
         # ====================================================================
         # TODO 20: 实现 CNN 视觉编码器 (≈ 10-15 行)
         # ====================================================================
-        raise NotImplementedError(
-            "TODO 20: Implement VisionEncoder. See README §阶段 3."
+        self.net = nn.Sequential(
+            # Input: (B, 3, 64, 64)
+            nn.Conv2d(in_ch, 32, kernel_size=3, stride=2, padding=1),
+            nn.GroupNorm(8, 32),
+            nn.ReLU(),
+            # (B, 32, 32, 32)
+            
+            nn.Conv2d(32, 64, kernel_size=3, stride=2, padding=1),
+            nn.GroupNorm(8, 64),
+            nn.ReLU(),
+            # (B, 64, 16, 16)
+            
+            nn.Conv2d(64, 128, kernel_size=3, stride=2, padding=1),
+            nn.GroupNorm(8, 128),
+            nn.ReLU(),
+            # (B, 128, 8, 8)
+            
+            nn.Conv2d(128, 128, kernel_size=3, stride=2, padding=1),
+            nn.GroupNorm(8, 128),
+            nn.ReLU(),
+            # (B, 128, 4, 4)
+            
+            nn.AdaptiveAvgPool2d(1), # -> (B, 128, 1, 1)
+            nn.Flatten(),            # -> (B, 128)
+            nn.Linear(128, out_dim)  # -> (B, out_dim)
         )
         # ====================================================================
         # END TODO 20

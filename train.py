@@ -17,7 +17,7 @@ from obs_utils import state_dim_for, state_from_batch
 
 
 def load_config(path):
-    with open(path) as f:
+    with open(path, 'r', encoding='utf-8') as f:
         return yaml.safe_load(f)
 
 
@@ -73,12 +73,24 @@ def diffusion_loss(model, batch, scheduler, device, use_vision=True):
     action = batch["action"].to(device)
     B = action.shape[0]
 
-    # ============================================================
+        # ============================================================
     # TODO 19: Implement DDPM loss for action chunk (≈ 5 lines)
     # ============================================================
-    raise NotImplementedError(
-        "TODO 19: Implement action chunk DDPM loss. See README §阶段 2."
-    )
+    # 1. Sample timestep t ~ U(0, T) per-batch
+    t = torch.randint(0, scheduler.T, (B,), device=device).long()
+    
+    # 2. Sample noise eps ~ N(0, I) with shape of action
+    noise = torch.randn_like(action)
+    
+    # 3. Add noise to action: a_t = scheduler.add_noise(action, t, eps)
+    a_noisy = scheduler.add_noise(action, t, noise)
+    
+    # 4. Forward model: eps_pred = model(a_t, t, image, state)
+    # Nota: el modelo DiffusionPolicy espera (a_noisy, t, image, state)
+    eps_pred = model(a_noisy, t, image, state)
+    
+    # 5. Return MSE(eps_pred, eps)
+    return F.mse_loss(eps_pred, noise)
     # ============================================================
     # END TODO 19
     # ============================================================

@@ -93,17 +93,70 @@ def evaluate(model, scheduler, cfg, device, n_episodes=100, exec_steps=10,
     n_dist = cfg["n_distractors"]
     use_vision = cfg["use_vision"]
 
-    # ============================================================
+        # ============================================================
     # TODO 21: Implement closed-loop evaluation (≈ 25-40 lines)
     # ============================================================
-    raise NotImplementedError(
-        "TODO 21: Implement closed-loop evaluation. See README §阶段 4."
-    )
+    successes = 0
+    collisions = 0
+    total_steps = 0
+
+    for ep in range(n_episodes):
+        # El profesor recomienda usar 1000 + ep para no evaluar con los mismos seeds de entrenamiento
+        env = Reach2DEnv(n_distractors=n_dist, seed=1000 + ep)
+        obs = env.reset()
+        
+        done = False
+        step = 0
+        action_chunk = None
+        
+        while not done:
+            # 1. Re-planificar si es el primer paso o si toca ejecutar un nuevo chunk
+            if step == 0 or step % exec_steps == 0:
+                image = torch.from_numpy(obs["image"]).permute(2, 0, 1).float() / 127.5 - 1.0
+                image = image.unsqueeze(0).to(device)  # (1, 3, 64, 64)
+                
+                state = torch.from_numpy(state_from_obs(obs, use_vision)).unsqueeze(0).to(device)
+                
+                action_chunk = ddpm_sample_action(
+                    model, scheduler, image, state, 
+                    horizon=chunk_size, n_steps=n_sample_steps, device=device
+                )[0].cpu().numpy()  # (H, 2)
+
+            # 2. Ejecutar la siguiente acción del chunk
+            # Nota: usamos step % exec_steps porque el chunk se reutiliza
+            action = action_chunk[step % exec_steps]
+            
+            # 3. Actualizar el entorno
+            obs, reward, done, info = env.step(action)
+            step += 1
+            total_steps += 1
+
+            # 4. Comprobar si hubo colisión o éxito
+            if info.get("collision", False):
+                collisions += 1
+                break
+            if info.get("success", False):
+                successes += 1
+                break
+                
+            if verbose and (ep + 1) % 10 == 0 and ep % 10 == 0:
+                print(f"Episode {ep+1}/{n_episodes} running...")
+
+    # Calcular métricas finales
+    success_rate = successes / n_episodes
+    collision_rate = collisions / n_episodes
+    avg_steps = total_steps / n_episodes
+
+    return {
+        "success_rate": success_rate,
+        "collision_rate": collision_rate,
+        "avg_steps": avg_steps,
+        "episodes": n_episodes
+    }
     # ============================================================
     # END TODO 21
     # ============================================================
-
-
+    
 # -----------------------------------------------------------------------------
 # CLI entry
 # -----------------------------------------------------------------------------
